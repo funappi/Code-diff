@@ -146,6 +146,9 @@ input,select,textarea{font:inherit;color:inherit}
 .mg svg{width:11px;height:11px}
 .mg.r{background:var(--red)} .mg.l{background:var(--green)}
 .mg:hover{opacity:1;transform:scale(1.08)}
+.mbar{position:absolute;left:0;top:0;width:0;height:0;z-index:2}
+.mbar .btn{position:absolute;top:0;height:26px;box-shadow:0 3px 12px rgba(0,0,0,.45)}
+#mbR{transform:translateX(-100%)}
 .fold{grid-column:1/-1;padding:3px 14px;color:var(--dim);background:rgba(139,124,246,.06);border-top:1px dashed var(--border2);border-bottom:1px dashed var(--border2);cursor:pointer;font:12px var(--ui);user-select:none}
 .fold:hover{color:var(--accent2);background:rgba(139,124,246,.12)}
 .hdr{position:sticky;top:0;z-index:3;background:var(--panel2);border-bottom:1px solid var(--border);font:600 12px var(--ui);padding:6px 12px;color:var(--dim);display:flex;gap:8px;align-items:center}
@@ -615,7 +618,7 @@ function render(){
       const bc=` data-b="${r.b}"`,ex=(r.b===cur?' cur':'')+(r.f?' bf':'')+(r.e?' bl':'');
       const lc=r.l>=0?'del':'void',rc=r.r>=0?'ins':'void';
       h+=`<div class="n ${lc}${ex}"${bc}>${r.l>=0?r.l+1:''}</div><div class="s ${lc}${ex}"${bc}>${r.l>=0?'−':''}</div><div class="c ${lc}${ex}"${bc}${r.l>=0?` data-s="L" data-i="${r.l}"`:''}>${r.l>=0?codeHTML(L[r.l],hl&&hl.ra):''}</div>`;
-      h+=`<div class="g${ex}"${bc}>${r.f?`<button class="mg r" data-m="R" data-b="${r.b}" title="Envoyer à droite">${ARR_R}</button><button class="mg l" data-m="L" data-b="${r.b}" title="Envoyer à gauche">${ARR_L}</button>`:''}</div>`;
+      h+=`<div class="g${ex}"${bc}></div>`;
       h+=`<div class="n ${rc}${ex}"${bc}>${r.r>=0?r.r+1:''}</div><div class="s ${rc}${ex}"${bc}>${r.r>=0?'+':''}</div><div class="c ${rc}${ex}"${bc}${r.r>=0?` data-s="R" data-i="${r.r}"`:''}>${r.r>=0?codeHTML(R[r.r],hl&&hl.rb):''}</div>`;
     }
   }else{
@@ -641,8 +644,27 @@ function render(){
   if(state.wrap)hang();
   activateEdit();
   updateNav();
+  placeBar();
   requestAnimationFrame(drawMM);
 }
+// boutons Fusionner flottants sous le changement courant : le rouge sous le code de gauche, le vert sous celui de droite
+function placeBar(){
+  let bar=diffEl.querySelector('#mbar');if(bar)bar.remove();
+  const split=state.view==='split',n=model?model.blocks.length:0;
+  for(const id of ['#bMR','#bML'])$(id).style.display=split?'none':'';
+  if(!split||!n)return;
+  const cs=diffEl.querySelectorAll(`.c[data-b="${cur}"]`),gs=diffEl.querySelectorAll(`.g[data-b="${cur}"]`);
+  if(!cs.length||!gs.length)return;
+  const base=diffEl.getBoundingClientRect(),last=cs[cs.length-1].getBoundingClientRect(),g=gs[0].getBoundingClientRect();
+  bar=document.createElement('div');bar.id='mbar';bar.className='mbar';
+  bar.innerHTML=`<button class="btn red" id="mbR" title="Remplacer ce changement à droite par la version de gauche (Alt+→)">Fusionner ${ARR_R}</button><button class="btn green" id="mbL" title="Remplacer ce changement à gauche par la version de droite (Alt+←)">${ARR_L} Fusionner</button>`;
+  const top=last.bottom-base.top+diffEl.scrollTop+4,gl=g.left-base.left+diffEl.scrollLeft,gr=g.right-base.left+diffEl.scrollLeft;
+  const R=bar.querySelector('#mbR'),Lb=bar.querySelector('#mbL');
+  R.style.top=Lb.style.top=top+'px';R.style.left=(gl-8)+'px';Lb.style.left=(gr+8)+'px';
+  bar.querySelector('#mbR').onclick=()=>merge(cur,'R');bar.querySelector('#mbL').onclick=()=>merge(cur,'L');
+  diffEl.appendChild(bar);
+}
+addEventListener('resize',()=>placeBar());
 // retrait suspendu : les lignes longues qui passent à la ligne gardent l'indentation du code
 function hang(){
   diffEl.querySelectorAll('.c[data-s]').forEach(c=>{
@@ -668,7 +690,7 @@ function setCur(i,scroll=true){
   cur=i;$$(`#diff [data-b="${i}"]`).forEach(e=>e.classList.add('cur'));
   if(scroll){const el=diffEl.querySelector(`.c[data-b="${i}"]`);if(el){const r=el.getBoundingClientRect(),cr=diffEl.getBoundingClientRect();
     diffEl.scrollTo({top:diffEl.scrollTop+r.top-cr.top-cr.height/3,behavior:'smooth'})}}
-  updateNav();drawMM();
+  updateNav();placeBar();drawMM();
   if(i!==prevCur)closeAIChange();
 }
 
@@ -949,7 +971,7 @@ diffEl.addEventListener('focusout',e=>{
   },0);
 });
 // garde le focus dans la ligne quand on clique sur Fusionner, Suivant, etc.
-document.addEventListener('mousedown',e=>{if(ed&&e.target.closest('#nav button, .mg, #copyBtn'))e.preventDefault()});
+document.addEventListener('mousedown',e=>{if(ed&&e.target.closest('#nav button, .mg, #mbar button, #copyBtn'))e.preventDefault()});
 
 function splitLine(c){
   const text=cellText(c),pos=selOf(c)[0],lines=linesOf(ed.s);
@@ -1183,7 +1205,7 @@ function reportHTML(){
   const css=[...document.styleSheets].map(s=>{try{return [...s.cssRules].map(r=>r.cssText).join('\n')}catch{return ''}}).join('\n');
   const title=esc($('#title').value||'Comparaison');
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${title}</title><style>${css}
-body{display:block;overflow:auto;height:auto;padding:24px}#diff{overflow:visible}.hdr{position:static}.mg{display:none}
+body{display:block;overflow:auto;height:auto;padding:24px}#diff{overflow:visible}.hdr{position:static}.mg,.mbar{display:none}
 @media print{body{padding:0}}</style></head><body><h2 style="margin:0 0 6px">${title}</h2>
 <p style="color:var(--dim);margin:0 0 16px">−${model.dels} suppressions · +${model.adds} ajouts · ${model.blocks.length} changements — généré le ${new Date().toLocaleString('fr-FR')}. Ouvre ce fichier et fais Ctrl+P → « Enregistrer en PDF ».</p>
 <div id="diff">${diffEl.innerHTML}</div></body></html>`;
