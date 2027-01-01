@@ -142,10 +142,6 @@ input,select,textarea{font:inherit;color:inherit}
 .cur.bl{box-shadow:inset 0 -1px 0 var(--accent)}
 .cur.bf.bl{box-shadow:inset 0 1px 0 var(--accent),inset 0 -1px 0 var(--accent)}
 .g.cur{background:rgba(139,124,246,.14)}
-.mg{width:17px;height:17px;padding:0;border-radius:4px;border:0;display:grid;place-items:center;color:#fff;opacity:.55;transition:opacity .1s,transform .1s}
-.mg svg{width:11px;height:11px}
-.mg.r{background:var(--red)} .mg.l{background:var(--green)}
-.mg:hover{opacity:1;transform:scale(1.08)}
 .mbar{position:absolute;left:0;top:0;width:0;height:0;z-index:2}
 .mbar .btn{position:absolute;top:0;height:26px;box-shadow:0 3px 12px rgba(0,0,0,.45)}
 #mbR{transform:translateX(-100%)}
@@ -717,20 +713,12 @@ window.addEventListener('resize',()=>requestAnimationFrame(drawMM));
 
 /* ================= interactions in diff ================= */
 diffEl.addEventListener('click',e=>{
-  const mg=e.target.closest('.mg');if(mg){merge(+mg.dataset.b,mg.dataset.m);return}
   const f=e.target.closest('.fold');if(f){expanded.add(+f.dataset.fold);render();return}
   const b=e.target.closest('[data-b]');if(b&&+b.dataset.b!==cur)setCur(+b.dataset.b,false);
   // un clic sur une ligne la rend modifiable (sauf si on est en train de sélectionner du texte)
   const c=e.target.closest('.c[data-s]');
   if(c&&!c.classList.contains('editing')&&!String(getSelection()).length)startEdit(c,e.clientX,e.clientY);
 });
-function jumpTo(side,line){
-  if($('#inputs').classList.contains('hidden'))toggleInputs(true);
-  const ta=side==='L'?taL:taR;const lines=ta.value.split('\n');
-  let s=0;for(let i=0;i<line;i++)s+=lines[i].length+1;
-  ta.focus();ta.setSelectionRange(s,s+(lines[line]||'').length);
-  ta.scrollTop=Math.max(0,line*20-ta.clientHeight/3);syncGut(ta);
-}
 let hoverCell=null;
 diffEl.addEventListener('mouseover',e=>{
   const c=e.target.closest('.c[data-s]');const btn=$('#copyBtn');
@@ -971,7 +959,7 @@ diffEl.addEventListener('focusout',e=>{
   },0);
 });
 // garde le focus dans la ligne quand on clique sur Fusionner, Suivant, etc.
-document.addEventListener('mousedown',e=>{if(ed&&e.target.closest('#nav button, .mg, #mbar button, #copyBtn'))e.preventDefault()});
+document.addEventListener('mousedown',e=>{if(ed&&e.target.closest('#nav button, #mbar button, #copyBtn'))e.preventDefault()});
 
 function splitLine(c){
   const text=cellText(c),pos=selOf(c)[0],lines=linesOf(ed.s);
@@ -1205,7 +1193,7 @@ function reportHTML(){
   const css=[...document.styleSheets].map(s=>{try{return [...s.cssRules].map(r=>r.cssText).join('\n')}catch{return ''}}).join('\n');
   const title=esc($('#title').value||'Comparaison');
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${title}</title><style>${css}
-body{display:block;overflow:auto;height:auto;padding:24px}#diff{overflow:visible}.hdr{position:static}.mg,.mbar{display:none}
+body{display:block;overflow:auto;height:auto;padding:24px}#diff{overflow:visible}.hdr{position:static}.mbar{display:none}
 @media print{body{padding:0}}</style></head><body><h2 style="margin:0 0 6px">${title}</h2>
 <p style="color:var(--dim);margin:0 0 16px">−${model.dels} suppressions · +${model.adds} ajouts · ${model.blocks.length} changements — généré le ${new Date().toLocaleString('fr-FR')}. Ouvre ce fichier et fais Ctrl+P → « Enregistrer en PDF ».</p>
 <div id="diff">${diffEl.innerHTML}</div></body></html>`;
